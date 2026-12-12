@@ -17,6 +17,12 @@ android-server/build/
 android-server/app/build/
 android-server/local.properties
 
+# Assinatura do APK (NUNCA versionar a keystore nem as senhas)
+android-server/keystore/
+android-server/keystore.properties
+*.jks
+*.keystore
+
 # Distribuicao do Gradle baixada localmente (719 MB) - o wrapper baixa de novo.
 # Mantemos apenas gradle-wrapper.jar e gradle-wrapper.properties.
 android-server/gradle/wrapper/gradle-8.7-all.zip

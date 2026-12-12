@@ -23,6 +23,10 @@ Os arquivos prontos estão em `dist/V1.10/`:
 - `camcore_client_V1.10.appimage` — qualquer distro
 - `camcore_client_V1.10.sh` — instalador standalone autocontido
 
+Aplicativo Android (servidor) em `dist/android/`:
+
+- `Camcore-Suite-V1.10.apk` — Android 7.0+ (API 24), versão 1.10
+
 Instruções detalhadas: `dist/V1.10/INSTALACAO-V1.10.md`.
 
 ## Compilação (OpenCode / Terminal)

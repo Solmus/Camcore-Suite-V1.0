@@ -62,9 +62,44 @@ chmod 755 dist/camcore_client_V1.10.sh
 - `linux-client/dist/camcore_client_V1.10.rpm`
 - `linux-client/dist/camcore_client_V1.10.appimage`
 - `linux-client/dist/camcore_client_V1.10.sh`
+- `android-server/app/build/outputs/apk/debug/app-debug.apk`
+- `android-server/app/build/outputs/apk/release/app-release.apk`
 
-Cópias para distribuição em `dist/V1.10/`, com `SHA256SUMS` e
-`INSTALACAO-V1.10.md`.
+Cópias para distribuição em `dist/V1.10/` (Linux) e `dist/android/` (APK),
+com `SHA256SUMS` em cada pasta, além de `INSTALACAO-V1.10.md`.
+
+## Android (APK V1.10)
+
+- `applicationId`: `com.camcore.suite`
+- `versionCode`: `10`
+- `versionName`: `1.10`
+- `minSdk`: 24 (Android 7.0) / `targetSdk`: 34
+
+```bash
+cd android-server
+./gradlew assembleDebug     # APK de teste
+./gradlew assembleRelease   # APK de release assinado
+```
+
+### Assinatura de release
+
+O `app/build.gradle.kts` lê `android-server/keystore.properties` (fora do Git):
+
+```properties
+storeFile=keystore/camcore-release.jks
+storePassword=***
+keyAlias=camcore
+keyPassword=***
+```
+
+- Keystore: `android-server/keystore/camcore-release.jks` (RSA 4096, validade 10000 dias).
+- Certificado SHA-256: `11:DD:23:99:33:6A:8D:9D:34:42:13:ED:FB:6C:5F:83:EF:8E:DD:CA:43:C2:D0:50:98:79:94:AD:F0:D7:F0:CF`.
+- Sem `keystore.properties`, o release é gerado **sem assinatura** (útil em CI).
+- Backup da keystore/senha: `~/Downloads/Camcore_Backups/keystore/` — **não** versionar
+  e **não** perder (sem ela não é possível atualizar o app mantendo a assinatura).
+
+Saída: `android-server/app/build/outputs/apk/release/app-release.apk`, copiada para
+`dist/android/Camcore-Suite-V1.10.apk`.
 
 ## Validação executada
 
