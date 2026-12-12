@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# Camcore Suite - arquivos que NAO devem ir para o Git
+# ---------------------------------------------------------------------------
+
+# Dependencias
+node_modules/
+linux-client/node_modules/
+
+# Saida de build do cliente Linux (regeneravel com `npm run build:linux`)
+linux-client/dist/
+linux-client/dist/linux-unpacked/
+
+# Build/artefatos do Android
+.gradle/
+android-server/.gradle/
+android-server/build/
+android-server/app/build/
+android-server/local.properties
+
+# Distribuicao do Gradle baixada localmente (719 MB) - o wrapper baixa de novo.
+# Mantemos apenas gradle-wrapper.jar e gradle-wrapper.properties.
+android-server/gradle/wrapper/gradle-8.7-all.zip
+android-server/gradle/wrapper/gradle87/
+android-server/gradle/wrapper/gradle-8.7/
+
+# Saida de build generica e logs
+build/
+*.log
+
+# ---------------------------------------------------------------------------
+# Binarios de release grandes
+# Vao como assets da GitHub Release (v1.10), nao no historico do Git.
+# (AppImage e .sh passam de 100 MiB, limite do GitHub para arquivos no git.)
+# ---------------------------------------------------------------------------
+dist/**/*.appimage
+dist/**/*.deb
+dist/**/*.rpm
+dist/**/*.sh
+dist/**/*.apk

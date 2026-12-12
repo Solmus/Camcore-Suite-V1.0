@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de câmera — Camcore</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: #0b1020; color: #e8ecf6;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 16px; color: #9aa4bd; }
+  .card {
+    max-width: 980px; margin: 0 auto; background: #11182c;
+    border: 1px solid #243052; border-radius: 14px; padding: 18px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  select, button {
+    font: inherit; color: #e8ecf6; background: #1a2440;
+    border: 1px solid #2f3d66; border-radius: 9px; padding: 9px 12px;
+  }
+  select { min-width: 320px; flex: 1; }
+  button { cursor: pointer; }
+  button.primary { background: #2563eb; border-color: #2563eb; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  video {
+    width: 100%; max-height: 62vh; background: #000;
+    border-radius: 10px; border: 1px solid #243052;
+  }
+  #info {
+    margin: 14px 0 0; padding: 12px; background: #0b1224;
+    border: 1px solid #243052; border-radius: 9px;
+    white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; color: #b9c4dc;
+  }
+  .ok { color: #4ade80; }
+  .err { color: #f87171; }
+  .hint { color: #fbbf24; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Teste de câmera</h1>
+  <p>Selecione a câmera e clique em <strong>Iniciar</strong>. Para testar o Camcore, escolha
+     <strong>Camcore Virtual Cam</strong>.</p>
+
+  <div class="row">
+    <select id="devices" aria-label="Câmeras disponíveis"></select>
+    <button id="btn-refresh">Atualizar lista</button>
+  </div>
+  <div class="row">
+    <button id="btn-start" class="primary">Iniciar</button>
+    <button id="btn-stop">Parar</button>
+  </div>
+
+  <video id="preview" autoplay playsinline muted></video>
+  <pre id="info">Nenhuma câmera iniciada.</pre>
+</div>
+
+<script>
+'use strict';
+
+const select = document.getElementById('devices');
+const video = document.getElementById('preview');
+const info = document.getElementById('info');
+const btnStart = document.getElementById('btn-start');
+const btnStop = document.getElementById('btn-stop');
+const btnRefresh = document.getElementById('btn-refresh');
+
+let stream = null;
+let lastState = {};
+
+function log(text, cls) {
+  const span = cls ? `<span class="${cls}">${text}</span>` : text;
+  info.innerHTML = span;
+}
+
+function deviceLabel(d, i) {
+  return d.label || `Câmera ${i + 1} (${d.deviceId ? d.deviceId.slice(0, 8) : 'sem id'})`;
+}
+
+async function refreshDevices(preferredId) {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const cameras = devices.filter((d) => d.kind === 'videoinput');
+  select.innerHTML = '';
+
+  for (let i = 0; i < cameras.length; i++) {
+    const d = cameras[i];
+    const opt = document.createElement('option');
+    opt.value = d.deviceId;
+    opt.textContent = deviceLabel(d, i);
+    select.appendChild(opt);
+  }
+
+  if (preferredId) {
+    const match = cameras.find((d) => d.deviceId === preferredId);
+    if (match) select.value = preferredId;
+  } else {
+    const camcore = cameras.find((d) => /camcore/i.test(d.label));
+    if (camcore) select.value = camcore.deviceId;
+  }
+
+  return cameras;
+}
+
+function describe(deviceCount) {
+  const lines = [];
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) {
+    lines.push(`Câmeras encontradas: ${deviceCount}`);
+    return lines.join('\n');
+  }
+  const s = track.getSettings ? track.getSettings() : {};
+  lines.push(`Dispositivo ativo: ${track.label}`);
+  lines.push(`Resolução do vídeo: ${video.videoWidth}×${video.videoHeight}`);
+  lines.push(`Configurações: ${s.width || '?'}×${s.height || '?'} @ ${s.frameRate || '?'} fps`);
+  if (/camcore/i.test(track.label)) {
+    lines.push('CÂMERA VIRTUAL CAMCORE EM USO.');
+  } else if (Array.from(select.options).some((o) => /camcore/i.test(o.textContent))) {
+    lines.push('Dica: selecione "Camcore Virtual Cam" e clique em Iniciar.');
+  }
+  return lines.join('\n');
+}
+
+async function start() {
+  btnStart.disabled = true;
+  try {
+    stop();
+    const id = select.value;
+    const constraints = { video: id ? { deviceId: { exact: id } } : true, audio: false };
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+
+    // Pequena espera para o primeiro quadro e para o WebView/Chrome atualizar as dimensões.
+    await new Promise((r) => setTimeout(r, 700));
+
+    const track = stream.getVideoTracks()[0];
+    const s = track && track.getSettings ? track.getSettings() : {};
+    select.value = s.deviceId || id;
+    await refreshDevices(s.deviceId);
+
+    lastState = {
+      label: track ? track.label : '',
+      width: video.videoWidth,
+      height: video.videoHeight,
+      settings: s,
+      at: Date.now()
+    };
+    window.camcoreState = lastState;
+    log(describe(select.options.length), 'ok');
+  } catch (err) {
+    log('Erro: ' + (err && err.message ? err.message : String(err)), 'err');
+    console.error(err);
+  } finally {
+    btnStart.disabled = false;
+  }
+}
+
+function stop() {
+  if (stream) {
+    for (const t of stream.getTracks()) t.stop();
+    stream = null;
+  }
+  video.srcObject = null;
+  lastState = {};
+  window.camcoreState = lastState;
+}
+
+function analyze() {
+  if (!stream || !video.videoWidth) return { ok: false, error: 'sem vídeo' };
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, 0, 0, c.width, c.height);
+  const data = ctx.getImageData(0, 0, c.width, c.height).data;
+  let nonBlack = 0;
+  let sum = 0;
+  let total = 0;
+  const step = 4 * 7; // amostra ~1/7 dos pixels
+  for (let i = 0; i + 2 < data.length; i += step) {
+    const v = data[i] + data[i + 1] + data[i + 2];
+    sum += v;
+    if (v > 40) nonBlack++;
+    total++;
+  }
+  return {
+    ok: true,
+    width: c.width,
+    height: c.height,
+    nonBlackRatio: +(nonBlack / total).toFixed(3),
+    mean: +(sum / total / 3).toFixed(1),
+    label: lastState.label || '',
+    at: Date.now()
+  };
+}
+
+btnStart.addEventListener('click', start);
+btnStop.addEventListener('click', () => { stop(); log('Câmera parada.', 'hint'); });
+btnRefresh.addEventListener('click', async () => {
+  try {
+    const cameras = await refreshDevices();
+    log(`Lista atualizada. Câmeras encontradas: ${cameras.length}`, 'hint');
+  } catch (err) {
+    log('Erro: ' + err.message, 'err');
+  }
+});
+
+window.camcoreTest = { start, stop, refreshDevices, analyze, getState: () => lastState };
+
+refreshDevices().then((cameras) => {
+  log(`Câmeras encontradas: ${cameras.length}. Clique em Iniciar.`);
+  const camcore = cameras.find((d) => /camcore/i.test(d.label));
+  if (camcore) log('Câmera Camcore encontrada na lista. Clique em Iniciar.', 'ok');
+}).catch((err) => log('Erro ao listar câmeras: ' + err.message, 'err'));
+</script>
+</body>
+</html>
